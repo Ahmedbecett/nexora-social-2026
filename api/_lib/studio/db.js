@@ -348,6 +348,13 @@ export async function studioHealth() {
       hint: studioDriver() === 'unavailable' ? 'set DATABASE_URL to a Neon Postgres connection string in Vercel Environment Variables' : undefined,
     };
   } catch (e) {
-    return { ok: false, driver: studioDriver(), label: storageLabel(), ephemeral, error: e.message };
+    return {
+      ok: false,
+      driver: studioDriver(),
+      label: storageLabel(),
+      ephemeral,
+      error: e.message,
+      hint: studioDriver() === 'unavailable' ? 'configure DATABASE_URL with your Neon Postgres connection string in Vercel Environment Variables' : undefined,
+    };
   }
 }
