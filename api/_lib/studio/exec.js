@@ -28,9 +28,13 @@ const devServers = new Map();  // projectId -> { proc, port, url, logs, startedA
 const activeRuns = new Map();  // ownerId -> count
 
 export function execEngine() {
+  // Never execute user-supplied project commands on a Vercel serverless host.
+  // Production execution must use the isolated E2B VM; local execution is for
+  // an explicitly local Studio server only.
   if (process.env.E2B_API_KEY) return 'e2b';
-  if (String(process.env.STUDIO_LOCAL_EXEC || '1') !== '0') return 'local';
-  return 'none';
+  if (process.env.VERCEL) return 'none';
+  if (String(process.env.STUDIO_LOCAL_EXEC || '1') === '0') return 'none';
+  return 'local';
 }
 
 export function execCapabilities() {
@@ -73,6 +77,16 @@ async function writeProjectFiles(dir, files) {
     await mkdir(dirname(full), { recursive: true });
     await writeFile(full, String(content), 'utf8');
   }
+}
+
+function localExecutionEnv(extra = {}) {
+  // Do not pass API keys, database URLs, OAuth tokens or other server secrets
+  // into a shell that runs project-controlled commands.
+  const env = {};
+  for (const key of ['PATH', 'SystemRoot', 'WINDIR', 'COMSPEC', 'PATHEXT', 'TMP', 'TEMP', 'TMPDIR']) {
+    if (process.env[key]) env[key] = process.env[key];
+  }
+  return { ...env, CI: '1', FORCE_COLOR: '0', NO_COLOR: '1', ...extra };
 }
 
 export async function resetWorkspace(projectId) {
@@ -151,7 +165,7 @@ function runLocal({ projectId, files, command, timeoutMs, onLog, kind }) {
     push(`$ ${command}\n`);
     let child;
     try {
-      child = spawn(shell, args, { cwd: dir, env: { ...process.env, CI: '1', FORCE_COLOR: '0', NO_COLOR: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
+      child = spawn(shell, args, { cwd: dir, env: localExecutionEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
     } catch (e) {
       resolvePromise({ logs: `✗ cannot start command: ${e.message}\n`, exitCode: 1, engine: 'local', durationMs: Date.now() - started, previewUrl: null });
       return;
@@ -292,7 +306,7 @@ export async function startDevServer({ projectId, files, command, timeoutMs = 90
   await writeProjectFiles(dir, files);
   const cmd = command || defaultDevCommand(files);
   const port = await freePort();
-  const fullEnv = { ...process.env, PORT: String(port), CI: '1', FORCE_COLOR: '0', NO_COLOR: '1', BROWSER: 'none' };
+  const fullEnv = localExecutionEnv({ PORT: String(port), BROWSER: 'none' });
   const shell = process.platform === 'win32' ? 'cmd' : 'bash';
   const args = process.platform === 'win32' ? ['/d', '/s', '/c', cmd] : ['-lc', cmd];
   const proc = spawn(shell, args, { cwd: dir, env: fullEnv, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
