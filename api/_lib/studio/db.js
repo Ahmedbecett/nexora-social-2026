@@ -353,7 +353,7 @@ export async function studioHealth() {
       driver: studioDriver(),
       label: storageLabel(),
       ephemeral,
-      error: e.message,
+      error: e.detail || e.message,
       hint: studioDriver() === 'unavailable' ? 'configure DATABASE_URL with your Neon Postgres connection string in Vercel Environment Variables' : undefined,
     };
   }
