@@ -805,7 +805,7 @@ export function StudioProvider({ children }) {
     });
 
     /* 4) Optional real server command check (npm test / npm run build / node --check) */
-    if (includeServer && p && stateRef.current.session?.runtime?.ready) {
+    if (includeServer && p && stateRef.current.session?.runtime?.canRun) {
       let cmd = '';
       let kind = 'test';
       let label = 'Server verification';
@@ -866,6 +866,18 @@ export function StudioProvider({ children }) {
           logs: logs.trim() || errDetail,
         });
       }
+    }
+
+    if (includeServer && p && !stateRef.current.session?.runtime?.canRun) {
+      items.push({
+        id: 'server',
+        name: 'Server verification',
+        category: 'server',
+        status: 'warn',
+        durationMs: 0,
+        detail: stateRef.current.session?.runtime?.note || 'Configure an isolated execution engine to run server commands.',
+        logs: '',
+      });
     }
 
     const hasFail = items.some((i) => i.status === 'fail');
@@ -1342,13 +1354,13 @@ export function StudioProvider({ children }) {
       if (cfg.review && writtenFiles.length) {
         setAgent((a) => ({ ...a, running: true, phase: 'orchestrating', step: 'review' }));
         recordStep('verify', { phase: 'orchestrating', label: 'Running verification checks', status: 'running' });
-        const checkResult = await runChecks({ includeServer: false, quiet: true });
+        const checkResult = await runChecks({ includeServer: true, quiet: true });
         const failed = checkResult.items.filter((i) => i.status === 'fail' && i.logs);
         if (failed.length) {
           recordStep('verify', { phase: 'orchestrating', label: 'Repairing detected build issue', status: 'running' });
           const errLogs = failed.map((f) => `${f.name}:\n${f.logs}`).join('\n\n');
           await runAgent({ mode: 'fix', logs: errLogs, message: 'Fix the verification failure.', projectId: p.id });
-          await runChecks({ includeServer: false, quiet: true });
+          await runChecks({ includeServer: true, quiet: true });
         }
         recordStep('verify', { phase: 'completed', label: 'Verification complete', status: 'done' });
       }
