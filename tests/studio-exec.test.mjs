@@ -21,6 +21,20 @@ const files = {
   'server.js': 'import http from "node:http";\nhttp.createServer((q,s)=>{s.end("dev-server-ok")}).listen(process.env.PORT||0,"0.0.0.0");\n',
 };
 
+test('Vercel never falls back to the host local shell', () => {
+  const previous = process.env.VERCEL;
+  process.env.VERCEL = '1';
+  try {
+    assert.equal(exec.execEngine(), 'none');
+    const caps = exec.execCapabilities();
+    assert.equal(caps.canRun, false);
+    assert.equal(caps.canDevServer, false);
+  } finally {
+    if (previous === undefined) delete process.env.VERCEL;
+    else process.env.VERCEL = previous;
+  }
+});
+
 test('capabilities reflect the configured engine', () => {
   const caps = exec.execCapabilities();
   assert.equal(caps.engine, 'local');
