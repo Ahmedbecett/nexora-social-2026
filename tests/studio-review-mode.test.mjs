@@ -8,4 +8,6 @@ test('Review mode uses the runtime capability contract and requests real server 
   assert.doesNotMatch(source, /session\?\.runtime\?\.ready/);
   assert.match(source, /runChecks\(\{ includeServer: true, quiet: true \}\)/);
   assert.match(source, /Configure an isolated execution engine to run server commands/);
+  assert.match(source, /npm install --no-audit --no-fund && npm test && npm run build/);
+  assert.match(source, /timeoutMs: 180_000/);
 });
