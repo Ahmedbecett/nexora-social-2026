@@ -815,13 +815,18 @@ export function StudioProvider({ children }) {
           const testScript = String(pkg?.scripts?.test || '');
           const buildScript = String(pkg?.scripts?.build || '');
           if (testScript && !testScript.includes('no test specified')) {
-            cmd = 'npm test';
+            // E2B commands run in fresh isolated sandboxes, so install first in
+            // the same sandbox before tests/build. Local workspaces reuse their
+            // existing node_modules and npm resolves the current lockfile.
+            cmd = buildScript
+              ? 'npm install --no-audit --no-fund && npm test && npm run build'
+              : 'npm install --no-audit --no-fund && npm test';
             kind = 'test';
-            label = 'Test suite (npm test)';
+            label = buildScript ? 'Dependencies + tests + production build' : 'Dependencies + test suite';
           } else if (buildScript) {
-            cmd = 'npm run build';
+            cmd = 'npm install --no-audit --no-fund && npm run build';
             kind = 'build';
-            label = 'Production build (npm run build)';
+            label = 'Dependencies + production build';
           }
         } catch { /* caught by JSON check above */ }
       }
@@ -845,7 +850,7 @@ export function StudioProvider({ children }) {
           items: [...items, { id: 'server', name: label, category: 'server', status: 'running', durationMs: 0, detail: `Running ${cmd}…`, logs: '' }],
         });
         try {
-          await streamRequest('studio/exec', { projectId: p.id, command: cmd, kind, files: curFiles }, {
+          await streamRequest('studio/exec', { projectId: p.id, command: cmd, kind, files: curFiles, timeoutMs: 180_000 }, {
             onEvent: (ev, d) => {
               if (ev === 'log') logs += d.text || '';
               else if (ev === 'done') exitCode = d.exitCode;
