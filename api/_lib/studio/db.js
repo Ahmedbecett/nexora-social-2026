@@ -333,7 +333,7 @@ export async function studioEnsure() {
     return true;
   })().catch((e) => {
     _ready = null;
-    throw new StudioError(500, 'storage_unavailable', e.message);
+    throw new StudioError(e.status || 500, e.code || 'storage_unavailable', e.detail || e.message);
   });
   return _ready;
 }
