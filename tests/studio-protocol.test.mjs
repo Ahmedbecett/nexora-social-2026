@@ -186,6 +186,7 @@ test('build modes are a shared contract with real, bounded behaviour', async () 
   const { BUILD_MODES, DEFAULT_BUILD_MODE, buildModeConfig, textTargetPath } = await import('../api/_lib/studio/modes.js');
   assert.deepEqual(BUILD_MODES.map((m) => m.id), ['direct', 'fast', 'precise', 'endless', 'text', 'review']);
   assert.equal(buildModeConfig('nope').id, DEFAULT_BUILD_MODE);
+  assert.equal(DEFAULT_BUILD_MODE, 'review', 'new workspaces default to real verification');
   for (const m of BUILD_MODES) {
     assert.ok(m.batch >= 1 && m.batch <= 6, `${m.id}: batch is inside the server clamp`);
     assert.ok(m.rounds >= 1 && m.rounds <= 40, `${m.id}: rounds are bounded`);
