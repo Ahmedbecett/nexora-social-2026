@@ -123,7 +123,7 @@ export function StudioProvider({ children }) {
     try { return localStorage.getItem(CONTROL_BAR_KEY) !== '0'; } catch { return true; }
   });
   const [theme, setThemeState] = useState(() => {
-    try { return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'cream'; } catch { return 'cream'; }
+    try { const saved = localStorage.getItem(THEME_KEY); return saved ? (saved === 'dark' ? 'dark' : 'cream') : (window.matchMedia?.('(prefers-color-scheme: dark)')?.matches ? 'dark' : 'cream'); } catch { return 'cream'; }
   });
   const [modelPref, setModelPrefState] = useState(() => {
     try { return JSON.parse(localStorage.getItem(MODEL_PREF_KEY) || 'null') || { provider: '', model: '' }; }
