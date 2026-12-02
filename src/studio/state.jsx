@@ -122,6 +122,15 @@ export function StudioProvider({ children }) {
   const [controlBarOpen, setControlBarOpenState] = useState(() => {
     try { return localStorage.getItem(CONTROL_BAR_KEY) !== '0'; } catch { return true; }
   });
+  useEffect(() => {
+    if (typeof window === 'undefined' || localStorage.getItem(THEME_KEY)) return undefined;
+    const media = window.matchMedia?.('(prefers-color-scheme: dark)');
+    if (!media) return undefined;
+    const sync = () => setThemeState(media.matches ? 'dark' : 'cream');
+    media.addEventListener?.('change', sync);
+    return () => media.removeEventListener?.('change', sync);
+  }, []);
+
   const [theme, setThemeState] = useState(() => {
     try { const saved = localStorage.getItem(THEME_KEY); return saved ? (saved === 'dark' ? 'dark' : 'cream') : (window.matchMedia?.('(prefers-color-scheme: dark)')?.matches ? 'dark' : 'cream'); } catch { return 'cream'; }
   });
