@@ -976,6 +976,9 @@ export function StudioProvider({ children }) {
           prevTypingPathRef.current = data.path;
           setOpenFiles((prev) => (prev.includes(data.path) ? prev : (prev.length < 6 ? [...prev, data.path] : prev)));
           setActiveFile(data.path);
+          setActiveView('chat');
+          setWorkspaceOpen(true);
+          setTab('code');
         }
         setAgent((a) => ({
           ...a,
