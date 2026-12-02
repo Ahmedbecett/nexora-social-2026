@@ -50,7 +50,7 @@
   (`truncatedFiles`) بدل الادّعاء بأن البناء نجح. التنفيذ في `api/_lib/studio/agent.js`.
 - **البثّ**: كل شيء يصل عبر SSE (`user_message`, `status`, `prose`, `file`, `delete`, `plan`,
   `message`, `done`, `error`) فيرى المستخدم الملفات تظهر لحظة كتابتها.
-- **دفعات صغيرة + استئناف**: كل طلب يكتب ≤3 ملفات (`batch`)، والواجهة تطلب الدفعة التالية حتى
+- **دفعات صغيرة + استئناف**: كل طلب يكتب حتى 5 ملفات (`batch`)، والواجهة تطلب الدفعة التالية حتى
   يكتمل المشروع. هذا يجعل كل طلب قصيرًا بدل الاعتماد على اتصال واحد طويل.
 - **كتابة فورية (write-through)**: كل ملف مكتمل يُخزَّن لحظة وصوله، فإذا قُتل الطلب (مهلة الدالة
   أو إغلاق التبويب) لا يضيع ما كُتب. الملف غير المكتمل لا يُخزَّن أبدًا.
@@ -159,7 +159,7 @@
 
 ## 7) بيئة التنفيذ
 
-1. **E2B** عند `E2B_API_KEY` — عزل حقيقي لكل مشروع.
+1. **E2B** عند `E2B_API_KEY` — بيئة معزولة لكل تنفيذ، وخادم تطوير طويل العمر داخل Sandbox.
 2. **محلي** عند `STUDIO_LOCAL_EXEC=1` (يعمل فقط مع `scripts/studio-server.mjs`).
 3. غير ذلك: `exec_unavailable` — تظهر رسالة صريحة بدل أوامر وهمية.
 
@@ -229,8 +229,6 @@ npm run dev             # vite فقط (يمرّر /api إلى 3001)
 | `STUDIO_SECRET` | سر ثابت وعشوائي لتشفير مفاتيح AI وGitHub وVercel وGoogle المحفوظة |
 | `OPENAI_API_KEY` أو مفتاح مزوّد آخر | تشغيل الوكيل (يمكن حفظ المفتاح من إعدادات Studio بدلًا من ذلك) |
 | `E2B_API_KEY` | تنفيذ معزول للأوامر |
-| `GITHUB_STUDIO_TOKEN` | النشر إلى GitHub |
-| `VERCEL_STUDIO_TOKEN` | النشر إلى Vercel |
 | `GITHUB_STUDIO_TOKEN` | تكامل GitHub اختياري |
 | `VERCEL_STUDIO_TOKEN` | النشر إلى Vercel اختياري |
 
@@ -246,7 +244,7 @@ npm run dev             # vite فقط (يمرّر /api إلى 3001)
 
 ```bash
 npm test                                  # كل شيء
-node --test tests/studio-protocol.test.mjs   # بروتوكول الوسوم + تطبيق العمليات (18)
+node --test tests/studio-protocol.test.mjs   # بروتوكول الوسوم + تطبيق العمليات (19)
 node --test tests/studio-agent-e2e.test.mjs  # وكيل SSE حقيقي + SQLite (7)
 node --test tests/studio-github.test.mjs     # استيراد مستودع + commit + PR (4)
 node --test tests/studio-vercel.test.mjs     # مشروع قائم + متابعة READY (2)
