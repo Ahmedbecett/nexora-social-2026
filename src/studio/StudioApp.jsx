@@ -55,23 +55,23 @@ function AuthGate() {
       <div className="nxs-auth">
         <form className="nxs-auth-card" onSubmit={submit}>
           <div className="nxs-auth-brand">
-            <NexoraLogo size={32} />
+            <NexoraLogo size={54} />
             <span className="nxs-wordmark lg">NEXORA</span>
           </div>
-          <h1 className="nxs-auth-title">Welcome back</h1>
+          <h1 className="nxs-auth-title">Your AI workspace awaits</h1>
           <p className="nxs-auth-sub">
-            Sign in to access your conversations, projects, connected services, and deployments.
+            Sign in to build projects, inspect code, analyze information, and work with your AI agent.
           </p>
           {error && <div className="nxs-error-box" role="alert">{error}</div>}
           <div className="nxs-field">
-            <label htmlFor="nxs-user">Username</label>
+            <label htmlFor="nxs-user">Username or email</label>
             <input
               id="nxs-user"
               className="nxs-input"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               autoComplete="username"
-              placeholder="your_username"
+              placeholder="Enter your username"
             />
           </div>
           <div className="nxs-field">
@@ -98,8 +98,9 @@ function AuthGate() {
             className="nxs-btn ghost full"
             onClick={() => window.dispatchEvent(new CustomEvent('nxs-open-chat'))}
           >
-            Create a NEXORA account
+            Explore NEXORA AI
           </button>
+          <p style={{ textAlign: 'center', margin: '18px 0 0', fontSize: 12, color: 'var(--nxs-muted, #8b8b8b)' }}>By continuing, you agree to our <a href="/privacy.html" style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }}>Privacy Policy</a>.</p>
         </form>
       </div>
     </div>
