@@ -94,8 +94,11 @@ export const providerMeta = (id) => PROVIDERS.find((p) => p.id === id) || null;
 
 /* ------------------------------- key vault -------------------------------- */
 function vaultKey() {
-  const material = process.env.STUDIO_SECRET || process.env.JWT_SECRET || process.env.NEXORA_SECRET || 'nexora-studio-local';
-  return createHash('sha256').update('nexora-studio:' + material).digest();
+  const material = process.env.STUDIO_SECRET || process.env.JWT_SECRET || process.env.NEXORA_SECRET || '';
+  if (!material && process.env.VERCEL) {
+    throw new StudioError(503, 'secret_vault_unconfigured', 'set a stable STUDIO_SECRET (recommended) or JWT_SECRET in Vercel Environment Variables before saving account API keys');
+  }
+  return createHash('sha256').update('nexora-studio:' + (material || 'nexora-studio-local')).digest();
 }
 
 function encrypt(plain) {

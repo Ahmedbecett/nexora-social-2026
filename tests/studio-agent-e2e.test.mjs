@@ -14,6 +14,8 @@ const dir = mkdtempSync(join(tmpdir(), 'nxs-agent-'));
 process.env.STUDIO_DB_PATH = join(dir, 'studio.sqlite');
 process.env.STUDIO_DEV_AUTH = '1';
 process.env.STUDIO_LOCAL_EXEC = '1';
+// Use the local deterministic OpenAI-compatible test server, never public keyless providers.
+process.env.STUDIO_ALLOW_KEYLESS = '0';
 delete process.env.DATABASE_URL;
 delete process.env.POSTGRES_URL;
 

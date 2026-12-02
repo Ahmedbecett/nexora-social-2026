@@ -50,7 +50,7 @@
   (`truncatedFiles`) بدل الادّعاء بأن البناء نجح. التنفيذ في `api/_lib/studio/agent.js`.
 - **البثّ**: كل شيء يصل عبر SSE (`user_message`, `status`, `prose`, `file`, `delete`, `plan`,
   `message`, `done`, `error`) فيرى المستخدم الملفات تظهر لحظة كتابتها.
-- **دفعات صغيرة + استئناف**: كل طلب يكتب ≤3 ملفات (`batch`)، والواجهة تطلب الدفعة التالية حتى
+- **دفعات صغيرة + استئناف**: كل طلب يكتب حتى 5 ملفات (`batch`)، والواجهة تطلب الدفعة التالية حتى
   يكتمل المشروع. هذا يجعل كل طلب قصيرًا بدل الاعتماد على اتصال واحد طويل.
 - **كتابة فورية (write-through)**: كل ملف مكتمل يُخزَّن لحظة وصوله، فإذا قُتل الطلب (مهلة الدالة
   أو إغلاق التبويب) لا يضيع ما كُتب. الملف غير المكتمل لا يُخزَّن أبدًا.
@@ -77,8 +77,10 @@
 - **المرفقات**: صورة (تُصغَّر في المتصفح إلى JPEG ثم تُرسل للنموذج بصيغة الرؤية الخاصة به)،
   ومستند Google Drive (Doc/Sheet/Slides/نص) يُقرأ كنص ويُضاف إلى الرسالة الأخيرة في الموجّه.
   الرقاقة تظهر داخل الرسالة نفسها، وحدودها: 3 صور، 3 مستندات، 24000 حرف للمستند.
-- **أوضاع البناء**: direct، fast، precise (الافتراضي)، endless، text، review — تغيّر فعليًا حجم
-  الدفعة وعدد الجولات وظهور الخطة والتحقق.
+- **أوضاع البناء**: direct، fast، precise، endless، text، review (الافتراضي) — تغيّر فعليًا حجم
+  الدفعة وعدد الجولات وظهور الخطة والتحقق. وضع review يثبت الاعتماديات ثم يشغّل الاختبارات
+  والبناء الإنتاجي عند وجودهما، ويطلب إصلاح الأخطاء ثم يعيد التحقق. إذا لم يتوفر محرك معزول
+  يعرض تحذيرًا صريحًا بدل ادعاء نجاح الاختبار.
 - **الإعدادات**: مفاتيح المزوّدين (تُختبر وتُحفظ مشفّرة) · ربط GitHub/Vercel/Google Drive ·
   معلومات بيئة التشغيل والتخزين.
 - **Ctrl/Cmd + K**: لوحة أوامر حقيقية (فتح مشروع، تبديل التبويب، نشر، إعدادات…).
@@ -121,13 +123,15 @@
 ## 5) التخزين
 
 - **Postgres (Neon)** عند وجود `DATABASE_URL` أو `POSTGRES_URL` — عبر HTTP، بلا حزم إضافية.
-- **SQLite محلي** (`node:sqlite`) على `STUDIO_DB_PATH` (الافتراضي `.nexora/studio.sqlite`).
+- **SQLite محلي فقط** (`node:sqlite`) على `STUDIO_DB_PATH` (الافتراضي `.nexora/studio.sqlite`).
+- **على Vercel** لا يوجد fallback إلى SQLite المؤقت: يجب ضبط `DATABASE_URL` أو
+  `POSTGRES_URL`، وإلا تعيد جلسة Studio حالة `storage_unavailable` مع سبب واضح.
 - الجداول تُنشأ تلقائيًا أول مرة: `studio_projects`, `studio_files`, `studio_messages`,
   `studio_revisions`, `studio_deployments`, `studio_keys`, `studio_integrations`.
 - **الحدود**: 400 ملف للمشروع، 400 كيلوبايت للملف، 3 ميغابايت للمشروع، وعدد المشاريع حسب
   الباقة. تجاوزها يعيد خطأ واضحًا لا نجاحًا صوريًا.
-- ⚠️ على Vercel بدون `DATABASE_URL` يعمل SQLite على قرص مؤقت: المشاريع تختفي بين
-  الطلبات. `/session` يعلن ذلك (`ephemeral: true`).
+- لا تحفظ المشاريع في نظام ملفات Vercel المؤقت. Neon هو مخزن الإنتاج المطلوب، وتعرض
+  `/session` فشل التخزين بوضوح إذا لم يكن متغير الاتصال مضبوطًا.
 
 ---
 
@@ -155,12 +159,13 @@
 
 ## 7) بيئة التنفيذ
 
-1. **E2B** عند `E2B_API_KEY` — عزل حقيقي لكل مشروع.
+1. **E2B** عند `E2B_API_KEY` — بيئة معزولة لكل تنفيذ، وخادم تطوير طويل العمر داخل Sandbox.
 2. **محلي** عند `STUDIO_LOCAL_EXEC=1` (يعمل فقط مع `scripts/studio-server.mjs`).
 3. غير ذلك: `exec_unavailable` — تظهر رسالة صريحة بدل أوامر وهمية.
 
-> Vercel Serverless لا يستضيف خوادم تطوير طويلة العمر (`maxDuration: 60`). شغّل
-> `npm run studio` محليًا لبيئة تنفيذ كاملة.
+> على Vercel لا يُشغَّل أي أمر مشروع على خادم الوظائف نفسه. يلزم `E2B_API_KEY` لتنفيذ
+> الأوامر داخل Sandbox معزول، وإلا تظهر `exec_unavailable`. خادم التطوير على Vercel يعمل
+> داخل E2B. الحد الأقصى لدالة API مضبوط في `vercel.json` على 300 ثانية.
 
 ---
 
@@ -220,14 +225,17 @@ npm run dev             # vite فقط (يمرّر /api إلى 3001)
 
 | المتغيّر | لماذا |
 | --- | --- |
-| `DATABASE_URL` | حفظ المشاريع فعليًا (Neon) |
-| `OPENAI_API_KEY` أو مزوّد آخر | تشغيل الوكيل |
+| `DATABASE_URL` (أو `POSTGRES_URL`) | قاعدة Neon دائمة لمشاريع Studio |
+| `STUDIO_SECRET` | سر ثابت وعشوائي لتشفير مفاتيح AI وGitHub وVercel وGoogle المحفوظة |
+| `OPENAI_API_KEY` أو مفتاح مزوّد آخر | تشغيل الوكيل (يمكن حفظ المفتاح من إعدادات Studio بدلًا من ذلك) |
 | `E2B_API_KEY` | تنفيذ معزول للأوامر |
-| `GITHUB_STUDIO_TOKEN` | النشر إلى GitHub |
-| `VERCEL_STUDIO_TOKEN` | النشر إلى Vercel |
-| `STUDIO_SECRET` / `NEXORA_SECRET` | تشفير المفاتيح المحفوظة |
+| `GITHUB_STUDIO_TOKEN` | تكامل GitHub اختياري |
+| `VERCEL_STUDIO_TOKEN` | النشر إلى Vercel اختياري |
 
-`vercel.json` يضبط `api/index.js` بـ `maxDuration: 60`. البناء يشغّل `studio:vendor`
+`STUDIO_SECRET` يجب أن يبقى ثابتًا بين عمليات النشر؛ يقبل الخادم `JWT_SECRET` أو
+`NEXORA_SECRET` كبديل، لكنه يرفض مفتاح التشفير المحلي الافتراضي على Vercel.
+
+`vercel.json` يضبط `api/index.js` بـ `maxDuration: 300`. البناء يشغّل `studio:vendor`
 قبل `vite build`، فتُنشر أصول المعاينة مع الموقع.
 
 ---
@@ -236,7 +244,7 @@ npm run dev             # vite فقط (يمرّر /api إلى 3001)
 
 ```bash
 npm test                                  # كل شيء
-node --test tests/studio-protocol.test.mjs   # بروتوكول الوسوم + تطبيق العمليات (18)
+node --test tests/studio-protocol.test.mjs   # بروتوكول الوسوم + تطبيق العمليات (19)
 node --test tests/studio-agent-e2e.test.mjs  # وكيل SSE حقيقي + SQLite (7)
 node --test tests/studio-github.test.mjs     # استيراد مستودع + commit + PR (4)
 node --test tests/studio-vercel.test.mjs     # مشروع قائم + متابعة READY (2)
@@ -245,6 +253,9 @@ node --test tests/studio-exec.test.mjs       # أوامر وخادم تطوير 
 node --test tests/studio-preview.test.mjs    # بناء المعاينة + ZIP (8)
 node --test tests/studio-ui.test.mjs         # الواجهة في DOM حقيقي (9)
 node --test tests/studio-vendor.test.mjs     # رسم React عبر import map (2)
+node --test tests/studio-storage.test.mjs    # Neon مطلوب على Vercel
+node --test tests/studio-vault.test.mjs      # سر تشفير ثابت في الإنتاج
+node --test tests/studio-review-mode.test.mjs # مراجعة وتنفيذ الاختبارات والبناء
 npm run smoke                                # المنتج كاملًا عبر HTTP حقيقي
 ```
 
@@ -270,4 +281,6 @@ npm run smoke                                # المنتج كاملًا عبر 
 - المفاتيح تُشفَّر (AES-256-GCM) بمفتاح مشتق من `STUDIO_SECRET` ثم `JWT_SECRET` ثم `NEXORA_SECRET`،
   ولا تُعاد للعميل أبدًا — يُعاد آخر ٤ محارف فقط.
 - `STUDIO_DEV_AUTH` لا يعمل على Vercel إلا بتفعيل صريح.
+- أوامر المشروع لا ترث أسرار الخادم أو مفاتيح API في بيئة التنفيذ المحلية، وعلى Vercel لا
+  تُنفَّذ على المضيف إطلاقًا؛ يلزم E2B.
 - كل استدعاء يتطلب ملكية المشروع (`owner_id`).

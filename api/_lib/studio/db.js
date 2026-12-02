@@ -33,7 +33,13 @@ export class StudioError extends HttpError {
 }
 
 const PG_URL = () => process.env.DATABASE_URL || process.env.POSTGRES_URL || '';
-export const studioDriver = () => (PG_URL() ? 'postgres' : 'sqlite');
+export const studioDriver = () => {
+  if (PG_URL()) return 'postgres';
+  // Vercel function filesystems are ephemeral. Refuse to present /tmp SQLite
+  // as durable project storage when Neon is not configured.
+  if (process.env.VERCEL) return 'unavailable';
+  return 'sqlite';
+};
 
 function sqlitePath() {
   const explicit = process.env.STUDIO_DB_PATH;
@@ -63,7 +69,8 @@ async function openSqlite() {
 
 export function storageLabel() {
   if (studioDriver() === 'postgres') return 'Neon Postgres';
-  return process.env.VERCEL ? 'SQLite (ephemeral on this deployment)' : 'SQLite (local)';
+  if (studioDriver() === 'unavailable') return 'Unavailable (DATABASE_URL required)';
+  return 'SQLite (local)';
 }
 
 /* ---- SQLite placeholder translation -------------------------------------
@@ -303,6 +310,9 @@ create index if not exists studio_model_events_idx on studio_model_events(provid
 export async function studioEnsure() {
   if (_ready) return _ready;
   _ready = (async () => {
+    if (studioDriver() === 'unavailable') {
+      throw new StudioError(503, 'storage_unavailable', 'DATABASE_URL or POSTGRES_URL must be configured on Vercel; temporary SQLite storage is disabled');
+    }
     const ddl = studioDriver() === 'postgres' ? PG_DDL : SQLITE_DDL;
     if (studioDriver() === 'postgres') {
       if (!_pg) _pg = neon(PG_URL());
@@ -323,21 +333,28 @@ export async function studioEnsure() {
     return true;
   })().catch((e) => {
     _ready = null;
-    throw new StudioError(500, 'storage_unavailable', e.message);
+    throw new StudioError(e.status || 500, e.code || 'storage_unavailable', e.detail || e.message);
   });
   return _ready;
 }
 
 /** Health probe used by /api/studio/session — never throws. */
 export async function studioHealth() {
-  const ephemeral = studioDriver() === 'sqlite' && Boolean(process.env.VERCEL);
+  const ephemeral = false;
   try {
     await studioEnsure();
     return {
       ok: true, driver: studioDriver(), label: storageLabel(), ephemeral,
-      hint: ephemeral ? 'set DATABASE_URL to keep projects between deployments' : undefined,
+      hint: studioDriver() === 'unavailable' ? 'set DATABASE_URL to a Neon Postgres connection string in Vercel Environment Variables' : undefined,
     };
   } catch (e) {
-    return { ok: false, driver: studioDriver(), label: storageLabel(), ephemeral, error: e.message };
+    return {
+      ok: false,
+      driver: studioDriver(),
+      label: storageLabel(),
+      ephemeral,
+      error: e.detail || e.message,
+      hint: studioDriver() === 'unavailable' ? 'configure DATABASE_URL with your Neon Postgres connection string in Vercel Environment Variables' : undefined,
+    };
   }
 }

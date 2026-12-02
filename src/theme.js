@@ -8,7 +8,7 @@ const mq = typeof window !== 'undefined' && window.matchMedia ? window.matchMedi
 const listeners = new Set();
 
 /** 'dark' (default, like the Instagram app), 'light' or 'system' */
-export const getThemePref = () => localStorage.getItem(KEY) || 'dark';
+export const getThemePref = () => localStorage.getItem(KEY) || 'system';
 export const resolvedTheme = () => {
   const p = getThemePref();
   return p === 'system' ? (mq?.matches ? 'dark' : 'light') : p;

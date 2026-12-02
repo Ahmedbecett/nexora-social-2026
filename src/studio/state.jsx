@@ -122,8 +122,17 @@ export function StudioProvider({ children }) {
   const [controlBarOpen, setControlBarOpenState] = useState(() => {
     try { return localStorage.getItem(CONTROL_BAR_KEY) !== '0'; } catch { return true; }
   });
+  useEffect(() => {
+    if (typeof window === 'undefined' || localStorage.getItem(THEME_KEY)) return undefined;
+    const media = window.matchMedia?.('(prefers-color-scheme: dark)');
+    if (!media) return undefined;
+    const sync = () => setThemeState(media.matches ? 'dark' : 'cream');
+    media.addEventListener?.('change', sync);
+    return () => media.removeEventListener?.('change', sync);
+  }, []);
+
   const [theme, setThemeState] = useState(() => {
-    try { return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'cream'; } catch { return 'cream'; }
+    try { const saved = localStorage.getItem(THEME_KEY); return saved ? (saved === 'dark' ? 'dark' : 'cream') : (window.matchMedia?.('(prefers-color-scheme: dark)')?.matches ? 'dark' : 'cream'); } catch { return 'cream'; }
   });
   const [modelPref, setModelPrefState] = useState(() => {
     try { return JSON.parse(localStorage.getItem(MODEL_PREF_KEY) || 'null') || { provider: '', model: '' }; }
@@ -805,7 +814,7 @@ export function StudioProvider({ children }) {
     });
 
     /* 4) Optional real server command check (npm test / npm run build / node --check) */
-    if (includeServer && p && stateRef.current.session?.runtime?.ready) {
+    if (includeServer && p && stateRef.current.session?.runtime?.canRun) {
       let cmd = '';
       let kind = 'test';
       let label = 'Server verification';
@@ -815,13 +824,18 @@ export function StudioProvider({ children }) {
           const testScript = String(pkg?.scripts?.test || '');
           const buildScript = String(pkg?.scripts?.build || '');
           if (testScript && !testScript.includes('no test specified')) {
-            cmd = 'npm test';
+            // E2B commands run in fresh isolated sandboxes, so install first in
+            // the same sandbox before tests/build. Local workspaces reuse their
+            // existing node_modules and npm resolves the current lockfile.
+            cmd = buildScript
+              ? 'npm install --no-audit --no-fund && npm test && npm run build'
+              : 'npm install --no-audit --no-fund && npm test';
             kind = 'test';
-            label = 'Test suite (npm test)';
+            label = buildScript ? 'Dependencies + tests + production build' : 'Dependencies + test suite';
           } else if (buildScript) {
-            cmd = 'npm run build';
+            cmd = 'npm install --no-audit --no-fund && npm run build';
             kind = 'build';
-            label = 'Production build (npm run build)';
+            label = 'Dependencies + production build';
           }
         } catch { /* caught by JSON check above */ }
       }
@@ -845,7 +859,7 @@ export function StudioProvider({ children }) {
           items: [...items, { id: 'server', name: label, category: 'server', status: 'running', durationMs: 0, detail: `Running ${cmd}…`, logs: '' }],
         });
         try {
-          await streamRequest('studio/exec', { projectId: p.id, command: cmd, kind, files: curFiles }, {
+          await streamRequest('studio/exec', { projectId: p.id, command: cmd, kind, files: curFiles, timeoutMs: 180_000 }, {
             onEvent: (ev, d) => {
               if (ev === 'log') logs += d.text || '';
               else if (ev === 'done') exitCode = d.exitCode;
@@ -866,6 +880,18 @@ export function StudioProvider({ children }) {
           logs: logs.trim() || errDetail,
         });
       }
+    }
+
+    if (includeServer && p && !stateRef.current.session?.runtime?.canRun) {
+      items.push({
+        id: 'server',
+        name: 'Server verification',
+        category: 'server',
+        status: 'warn',
+        durationMs: 0,
+        detail: stateRef.current.session?.runtime?.note || 'Configure an isolated execution engine to run server commands.',
+        logs: '',
+      });
     }
 
     const hasFail = items.some((i) => i.status === 'fail');
@@ -950,6 +976,9 @@ export function StudioProvider({ children }) {
           prevTypingPathRef.current = data.path;
           setOpenFiles((prev) => (prev.includes(data.path) ? prev : (prev.length < 6 ? [...prev, data.path] : prev)));
           setActiveFile(data.path);
+          setActiveView('chat');
+          setWorkspaceOpen(true);
+          setTab('code');
         }
         setAgent((a) => ({
           ...a,
@@ -1342,13 +1371,13 @@ export function StudioProvider({ children }) {
       if (cfg.review && writtenFiles.length) {
         setAgent((a) => ({ ...a, running: true, phase: 'orchestrating', step: 'review' }));
         recordStep('verify', { phase: 'orchestrating', label: 'Running verification checks', status: 'running' });
-        const checkResult = await runChecks({ includeServer: false, quiet: true });
+        const checkResult = await runChecks({ includeServer: true, quiet: true });
         const failed = checkResult.items.filter((i) => i.status === 'fail' && i.logs);
         if (failed.length) {
           recordStep('verify', { phase: 'orchestrating', label: 'Repairing detected build issue', status: 'running' });
           const errLogs = failed.map((f) => `${f.name}:\n${f.logs}`).join('\n\n');
           await runAgent({ mode: 'fix', logs: errLogs, message: 'Fix the verification failure.', projectId: p.id });
-          await runChecks({ includeServer: false, quiet: true });
+          await runChecks({ includeServer: true, quiet: true });
         }
         recordStep('verify', { phase: 'completed', label: 'Verification complete', status: 'done' });
       }
