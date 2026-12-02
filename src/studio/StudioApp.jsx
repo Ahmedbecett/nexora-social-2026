@@ -25,6 +25,7 @@ import {
   IconRefresh, IconX,
 } from './icons.jsx';
 import './studio.css';
+import './brand.css';
 
 /* -------------------------------- Auth Gate ------------------------------- */
 function AuthGate() {
