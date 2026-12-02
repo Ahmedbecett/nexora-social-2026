@@ -106,7 +106,7 @@ export const BUILD_MODES = [
   },
 ];
 
-export const DEFAULT_BUILD_MODE = 'precise';
+export const DEFAULT_BUILD_MODE = 'review';
 
 /** Never throws: an unknown id falls back to the default mode. */
 export function buildModeConfig(id) {
