@@ -320,10 +320,10 @@ export const dicts = { ar, en };
 function initialLang() {
   const saved = localStorage.getItem('nx_lang');
   if (saved && LANGUAGES.some((l) => l[0] === saved)) return saved;
-  const nav = (navigator.language || 'ar');
+  const nav = (navigator.language || 'en');
   const exact = LANGUAGES.find((l) => l[0].toLowerCase() === nav.toLowerCase());
   const base = LANGUAGES.find((l) => l[0] === nav.split('-')[0]);
-  return (exact || base || ['ar'])[0];
+  return (exact || base || ['en'])[0];
 }
 let current = initialLang();
 
